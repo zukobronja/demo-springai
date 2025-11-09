@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring AI Chat</title>
+
+    <!-- Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+
+    <!-- Syntax highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .chat-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            line-height: 1.6;
+        }
+        .user-message {
+            background-color: #007bff;
+            color: white;
+            margin-left: 20%;
+            text-align: right;
+        }
+        .ai-message {
+            background-color: #ffffff;
+            color: #333;
+            margin-right: 20%;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* Markdown formatting in messages */
+        .ai-message h1, .ai-message h2, .ai-message h3 {
+            margin-top: 10px;
+            margin-bottom: 8px;
+        }
+        .ai-message h1 { font-size: 1.5em; }
+        .ai-message h2 { font-size: 1.3em; }
+        .ai-message h3 { font-size: 1.1em; }
+
+        .ai-message p {
+            margin: 8px 0;
+        }
+
+        .ai-message ul, .ai-message ol {
+            margin: 8px 0;
+            padding-left: 25px;
+        }
+
+        .ai-message li {
+            margin: 4px 0;
+        }
+
+        .ai-message pre {
+            background-color: #1e1e1e;
+            border-radius: 5px;
+            padding: 12px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+
+        .ai-message code {
+            background-color: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .ai-message pre code {
+            background-color: transparent;
+            padding: 0;
+            color: #f8f8f2;
+        }
+
+        .ai-message blockquote {
+            border-left: 4px solid #007bff;
+            padding-left: 12px;
+            margin: 10px 0;
+            color: #6c757d;
+        }
+
+        .ai-message strong {
+            font-weight: bold;
+        }
+
+        .ai-message em {
+            font-style: italic;
+        }
+
+        .ai-message a {
+            color: #007bff;
+            text-decoration: none;
+        }
+
+        .ai-message a:hover {
+            text-decoration: underline;
+        }
+        .input-container {
+            display: flex;
+            gap: 10px;
+        }
+        #messageInput {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .session-info {
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #e7f3ff;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .model-selector {
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        select {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            background-color: white;
+        }
+        .refresh-btn {
+            padding: 8px 15px;
+            background-color: #28a745;
+            font-size: 14px;
+        }
+        .refresh-btn:hover {
+            background-color: #218838;
+        }
+        .model-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 6px;
+            background-color: #6c757d;
+            color: white;
+            border-radius: 3px;
+            margin-left: 5px;
+        }
+
+        .streaming-content {
+            min-height: 20px;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        input:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <h1>🤖 Spring AI Chat Assistant</h1>
+
+        <div class="model-selector">
+            <label for="modelSelect"><strong>🎯 AI Model:</strong></label>
+            <select id="modelSelect">
+                <option value="">Loading models...</option>
+            </select>
+            <button class="refresh-btn" onclick="loadModels()" title="Refresh model list">🔄 Refresh</button>
+        </div>
+
+        <div class="session-info">
+            <strong>Session ID:</strong> <span id="sessionId">Not started</span> |
+            <strong>Messages:</strong> <span id="messageCount">0</span>
+            <button onclick="clearConversation()" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Clear Chat</button>
+        </div>
+        
+        <div id="chatMessages" class="chat-messages">
+            <div class="message ai-message">
+                👋 Hello! I'm your AI assistant powered by Spring AI. How can I help you today?
+            </div>
+        </div>
+        
+        <div class="input-container">
+            <input type="text" id="messageInput" placeholder="Type your message here..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let availableModels = [];
+
+        // Configure marked for better markdown rendering
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    try {
+                        return hljs.highlight(code, { language: lang }).value;
+                    } catch (err) {}
+                }
+                return hljs.highlightAuto(code).value;
+            }
+        });
+
+        // Load models on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadModels();
+        });
+
+        async function loadModels() {
+            try {
+                const response = await fetch('/api/models');
+                availableModels = await response.json();
+
+                const select = document.getElementById('modelSelect');
+                select.innerHTML = '';
+
+                if (availableModels.length === 0) {
+                    select.innerHTML = '<option value="">No models available</option>';
+                    return;
+                }
+
+                // Add models to dropdown
+                availableModels.forEach(model => {
+                    const option = document.createElement('option');
+                    option.value = model;
+                    option.textContent = model;
+                    select.appendChild(option);
+                });
+
+                console.log('Loaded models:', availableModels);
+            } catch (error) {
+                console.error('Error loading models:', error);
+                const select = document.getElementById('modelSelect');
+                select.innerHTML = '<option value="">Error loading models</option>';
+            }
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            const selectedModel = document.getElementById('modelSelect').value;
+
+            if (!message) return;
+
+            if (!selectedModel) {
+                alert('Please select a model first!');
+                return;
+            }
+
+            // Add user message to chat
+            addMessage(message, 'user');
+            input.value = '';
+
+            // Show loading
+            const chatContainer = document.querySelector('.chat-container');
+            chatContainer.classList.add('loading');
+
+            try {
+                const response = await fetch('/api/chat/conversation', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `message=${encodeURIComponent(message)}${currentSessionId ? '&sessionId=' + currentSessionId : ''}&model=${encodeURIComponent(selectedModel)}`
+                });
+
+                const data = await response.json();
+
+                // Update session info
+                currentSessionId = data.sessionId;
+                document.getElementById('sessionId').textContent = currentSessionId.substring(0, 8) + '...';
+                document.getElementById('messageCount').textContent = data.conversationLength;
+
+                // Add AI response to chat with model info
+                addMessage(data.response, 'ai', data.model);
+
+            } catch (error) {
+                console.error('Error:', error);
+                addMessage('Sorry, there was an error processing your message. Please try again.', 'ai');
+            } finally {
+                chatContainer.classList.remove('loading');
+            }
+        }
+        
+        function addMessage(text, sender, model) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+
+            if (sender === 'ai') {
+                // Render markdown for AI messages
+                const markdownContent = marked.parse(text);
+                messageDiv.innerHTML = markdownContent;
+
+                // Add model badge for AI messages
+                if (model) {
+                    const badge = document.createElement('div');
+                    badge.className = 'model-badge';
+                    badge.textContent = model;
+                    badge.style.marginTop = '10px';
+                    messageDiv.appendChild(badge);
+                }
+            } else {
+                // Plain text for user messages
+                messageDiv.textContent = text;
+            }
+
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            // Apply syntax highlighting to code blocks
+            if (sender === 'ai') {
+                messageDiv.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
+            }
+        }
+        
+        async function clearConversation() {
+            if (!currentSessionId) {
+                alert('No active conversation to clear.');
+                return;
+            }
+            
+            try {
+                await fetch(`/api/chat/conversation/${currentSessionId}`, {
+                    method: 'DELETE'
+                });
+                
+                // Clear UI
+                document.getElementById('chatMessages').innerHTML = `
+                    <div class="message ai-message">
+                        👋 Hello! I'm your AI assistant powered by Spring AI. How can I help you today?
+                    </div>
+                `;
+                currentSessionId = null;
+                document.getElementById('sessionId').textContent = 'Not started';
+                document.getElementById('messageCount').textContent = '0';
+                
+            } catch (error) {
+                console.error('Error clearing conversation:', error);
+                alert('Error clearing conversation. Please try again.');
+            }
+        }
+    </script>
+</body>
+</html>
